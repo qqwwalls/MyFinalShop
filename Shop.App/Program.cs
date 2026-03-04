@@ -1,95 +1,78 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Shop.Domain;
 using Shop.Domain.Entities;
-using BCrypt.Net;
 
-var config = new ConfigurationBuilder()
+var configuration = new ConfigurationBuilder()
     .SetBasePath(Directory.GetCurrentDirectory())
     .AddJsonFile("appsettings.json")
     .Build();
+var serviceProvider = new ServiceCollection()
+    .AddDbContext<ShopDbContext>(options =>
+        options.UseSqlServer(configuration.GetConnectionString("DefaultConnection")))
+    .BuildServiceProvider();
 
-var connectionString = config.GetConnectionString("MSSQLConnection");
-
-var optionsBuilder = new DbContextOptionsBuilder<ShopDbContext>();
-optionsBuilder.UseSqlServer(connectionString);
-
-using (var db = new ShopDbContext(optionsBuilder.Options))
+using (var scope = serviceProvider.CreateScope())
 {
-    Console.WriteLine("===== СИСТЕМА SHOP (Arch Linux Edition) =====");
-    Console.WriteLine("1. Реєстрація нового користувача");
-    Console.WriteLine("2. Перегляд списку користувачів");
-    Console.Write("\nОберіть дію: ");
-    
-    string choice = Console.ReadLine() ?? "";
+    var context = scope.ServiceProvider.GetRequiredService<ShopDbContext>();
 
-    if (choice == "1")
+
+    if (context.Database.CanConnect())
     {
-        Console.WriteLine("\n--- РЕЄСТРАЦІЯ ---");
-        
-        Console.Write("Логін: ");
-        string username = Console.ReadLine() ?? "";
+        Console.WriteLine("Підключення до БД встановлено успішно!");
 
-        Console.Write("Email: ");
-        string email = Console.ReadLine() ?? "";
 
-        Console.Write("Ім'я: ");
-        string firstName = Console.ReadLine() ?? "";
-
-        Console.Write("Прізвище: ");
-        string lastName = Console.ReadLine() ?? "";
-
-        Console.Write("Пароль: ");
-        string password = Console.ReadLine() ?? "";
-
-        string passwordHash = BCrypt.Net.BCrypt.HashPassword(password, workFactor: 12);
-
-        var newUser = new User
+        var product = new Product
         {
-            Username = username,
-            Email = email,
-            FirstName = firstName,
-            LastName = lastName,
-            PasswordHash = passwordHash,
-            Role = UserRole.Customer 
+            Name = "Test Product",
+            Price = 5.6m
+           
         };
 
-        try
+        var category = new Category
         {
-            db.Users.Add(newUser);
-            db.SaveChanges();
-            Console.WriteLine("\n[УСПІХ] Користувач успішно зареєстрований!");
-            Console.WriteLine($"Дата створення (з БД): {newUser.CreatedAt}");
-        }
-        catch (DbUpdateException ex)
-        {
+            Name = "Test Category"
+        };
 
-            Console.WriteLine("\n[ПОМИЛКА БАЗИ ДАНИХ]");
-            Console.WriteLine($"Деталі: {ex.InnerException?.Message ?? ex.Message}");
-            Console.WriteLine("Можливі причини: такий Email вже існує або ім'я порожнє.");
+    
+        var productCategory = new CategoryProduct
+        {
+            Product = product,
+            Category = category,
+            Store = 14 
+        };
+
+        context.CategoryProducts.Add(productCategory);
+
+
+        try 
+        {
+            context.SaveChanges();
+            Console.WriteLine("Дані успішно збережено: Продукт + Категорія + Store 14");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Помилка при збереженні: {ex.Message}");
+        }
+
+  
+        var savedData = context.CategoryProducts
+            .Include(cp => cp.Product)
+            .Include(cp => cp.Category)
+            .ToList();
+
+        Console.WriteLine("\nСписок товарів у магазинах:");
+        foreach (var item in savedData)
+        {
+            Console.WriteLine($"- Товар: {item.Product.Name} | Категорія: {item.Category.Name} | Склад: {item.Store}");
         }
     }
-    else if (choice == "2")
+    else
     {
-        Console.WriteLine("\n--- СПИСОК КОРИСТУВАЧІВ ---");
-        var users = db.Users.AsNoTracking().ToList();
-
-        if (users.Count == 0)
-        {
-            Console.WriteLine("База даних порожня.");
-        }
-        else
-        {
-            Console.WriteLine("------------------------------------------------------------------");
-            Console.WriteLine($"{"ID",-3} | {"Логін",-12} | {"Роль",-10} | {"Дата створення",-20}");
-            Console.WriteLine("------------------------------------------------------------------");
-            foreach (var user in users)
-            {
-                Console.WriteLine($"{user.Id,-3} | {user.Username,-12} | {user.Role,-10} | {user.CreatedAt,-20}");
-            }
-        }
+        Console.WriteLine("Не вдалося підключитися до бази даних.");
     }
 }
 
-Console.WriteLine("\nНатисніть будь-яку клавішу для завершення...");
+Console.WriteLine("\nПрограма завершила роботу. Натисніть будь-яку клавішу...");
 Console.ReadKey();
