@@ -16,12 +16,11 @@ public class ShopDbContext : DbContext
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Category> Categories => Set<Category>();
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
-    {
-        base.OnModelCreating(modelBuilder);
-
-        modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
-
-        
-    }
+ protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    modelBuilder.Entity<Product>()
+        .HasMany(p => p.Categories)
+        .WithMany(c => c.Products)
+        .UsingEntity(j => j.ToTable("ProductCategories")); 
+}
 }
