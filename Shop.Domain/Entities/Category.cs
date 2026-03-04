@@ -6,5 +6,5 @@ public class Category
     public string Name { get; set; } = string.Empty;
 
 
-    public ICollection<Product> Products { get; set; } = new List<Product>();
+    public ICollection<CategoryProduct> CategoryProducts { get; set; } = new List<CategoryProduct>();
 }
