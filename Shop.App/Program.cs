@@ -8,71 +8,42 @@ var configuration = new ConfigurationBuilder()
     .SetBasePath(Directory.GetCurrentDirectory())
     .AddJsonFile("appsettings.json")
     .Build();
+
 var serviceProvider = new ServiceCollection()
     .AddDbContext<ShopDbContext>(options =>
-    options.UseSqlServer(configuration.GetConnectionString("MSSQLConnection")))
+        options.UseSqlServer(configuration.GetConnectionString("MSSQLConnection")))
     .BuildServiceProvider();
 
-using (var scope = serviceProvider.CreateScope())
+using var scope = serviceProvider.CreateScope();
+var context = scope.ServiceProvider.GetRequiredService<ShopDbContext>();
+
+Console.WriteLine("--- Тест валідації Data Annotations ---");
+
+try
 {
-    var context = scope.ServiceProvider.GetRequiredService<ShopDbContext>();
-
-
-    if (context.Database.CanConnect())
-    {
-        Console.WriteLine("Підключення до БД встановлено успішно!");
-
-
-        var product = new Product
-        {
-            Name = "Test Product",
-            Price = 5.6m
-           
-        };
-
-        var category = new Category
-        {
-            Name = "Test Category"
-        };
-
     
-        var productCategory = new CategoryProduct
-        {
-            Product = product,
-            Category = category,
-            Store = 14 
-        };
-
-        context.CategoryProducts.Add(productCategory);
-
-
-        try 
-        {
-            context.SaveChanges();
-            Console.WriteLine("Дані успішно збережено: Продукт + Категорія + Store 14");
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"Помилка при збереженні: {ex.Message}");
-        }
-
-  
-        var savedData = context.CategoryProducts
-            .Include(cp => cp.Product)
-            .Include(cp => cp.Category)
-            .ToList();
-
-        Console.WriteLine("\nСписок товарів у магазинах:");
-        foreach (var item in savedData)
-        {
-            Console.WriteLine($"- Товар: {item.Product.Name} | Категорія: {item.Category.Name} | Склад: {item.Store}");
-        }
-    }
-    else
-    {
-        Console.WriteLine("Не вдалося підключитися до бази даних.");
-    }
+    Console.WriteLine("\nСпроба додати продукт з ціною 0...");
+    var p = new Product { Name = "Безкоштовний сир", Price = 0m };
+    context.Products.Add(p);
+    context.SaveChanges(); 
+}
+catch (Exception ex)
+{
+    Console.WriteLine($"Помилка валідації ціни: {ex.InnerException?.Message ?? ex.Message}");
 }
 
-Console.WriteLine("\nПрограма завершила роботу. Натисніть будь-яку клавішу...");
+try
+{
+
+    Console.WriteLine("\nСпроба додати OrderItem з кількістю 9999...");
+    var item = new OrderItem { Quantity = 9999 };
+    context.OrderItems.Add(item);
+    context.SaveChanges();
+}
+catch (Exception ex)
+{
+    Console.WriteLine($"Помилка валідації кількості: {ex.InnerException?.Message ?? ex.Message}");
+}
+
+Console.WriteLine("\nНатисніть будь-яку клавішу...");
 Console.ReadKey();

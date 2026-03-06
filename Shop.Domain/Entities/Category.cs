@@ -1,10 +1,16 @@
-namespace Shop.Domain.Entities;
+using System.ComponentModel.DataAnnotations;
 
-public class Category
+namespace Shop.Domain.Entities
 {
-    public int Id { get; set; }
-    public string Name { get; set; } = string.Empty;
+    public class Category
+    {
+        public int Id { get; set; }
 
+        [Required(ErrorMessage = "Назва категорії є обов'язковою")]
+        [MaxLength(1000)]
+        public string Name { get; set; }
 
-    public ICollection<CategoryProduct> CategoryProducts { get; set; } = new List<CategoryProduct>();
+        // Зв'язок Many-to-Many
+        public List<CategoryProduct> CategoryProducts { get; set; } = new();
+    }
 }
