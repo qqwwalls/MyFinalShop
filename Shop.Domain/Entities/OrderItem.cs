@@ -6,7 +6,13 @@ namespace Shop.Domain.Entities
     {
         public int Id { get; set; }
 
-        [Range(1, 1000, ErrorMessage = "Кількість має бути від 1 до 1000")]
+        [Required]
         public int Quantity { get; set; }
+
+        public int ProductId { get; set; }
+        public Product Product { get; set; }
+
+        public int OrderId { get; set; }
+        public Order Order { get; set; }
     }
 }

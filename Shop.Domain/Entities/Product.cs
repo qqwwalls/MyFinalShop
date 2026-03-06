@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
 namespace Shop.Domain.Entities
@@ -6,14 +7,15 @@ namespace Shop.Domain.Entities
     {
         public int Id { get; set; }
 
-        [Required(ErrorMessage = "Ім'я продукту є обов'язковим")]
-        [MaxLength(1000, ErrorMessage = "Ім'я не може бути довшим за 1000 символів")]
+        [Required]
+        [MaxLength(100)]
         public string Name { get; set; }
 
-        [Range(0.01, (double)decimal.MaxValue, ErrorMessage = "Ціна має бути більшою за 0")]
+        [Range(0.01, 1000000)]
         public decimal Price { get; set; }
 
-        // Зв'язок Many-to-Many
+        [Required]
+        public int Store { get; set; } 
         public List<CategoryProduct> CategoryProducts { get; set; } = new();
     }
 }

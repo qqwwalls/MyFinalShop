@@ -1,49 +1,55 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Shop.Domain;
 using Shop.Domain.Entities;
 
-var configuration = new ConfigurationBuilder()
-    .SetBasePath(Directory.GetCurrentDirectory())
-    .AddJsonFile("appsettings.json")
-    .Build();
+var options = new DbContextOptionsBuilder<ShopDbContext>()
+    .UseSqlServer("Твій_Рядок_Підключення_Тут") 
+    .Options;
 
-var serviceProvider = new ServiceCollection()
-    .AddDbContext<ShopDbContext>(options =>
-        options.UseSqlServer(configuration.GetConnectionString("MSSQLConnection")))
-    .BuildServiceProvider();
+using var context = new ShopDbContext(options);
 
-using var scope = serviceProvider.CreateScope();
-var context = scope.ServiceProvider.GetRequiredService<ShopDbContext>();
-
-Console.WriteLine("--- Тест валідації Data Annotations ---");
-
-try
+async Task CreateOrder(ShopDbContext db, List<(int prodId, int qty)> itemsToBuy)
 {
-    
-    Console.WriteLine("\nСпроба додати продукт з ціною 0...");
-    var p = new Product { Name = "Безкоштовний сир", Price = 0m };
-    context.Products.Add(p);
-    context.SaveChanges(); 
-}
-catch (Exception ex)
-{
-    Console.WriteLine($"Помилка валідації ціни: {ex.InnerException?.Message ?? ex.Message}");
+    using var transaction = await db.Database.BeginTransactionAsync();
+
+    try
+    {
+        Console.WriteLine("--- Початок оформлення замовлення ---");
+        
+        var order = new Order { OrderDate = DateTime.UtcNow };
+        db.Orders.Add(order);
+        await db.SaveChangesAsync();
+
+        foreach (var item in itemsToBuy)
+        {
+            var product = await db.Products.FindAsync(item.prodId);
+
+            if (product == null || product.Store < item.qty)
+            {
+                throw new Exception($"ТРАНЗАКЦІЯ СКАСОВАНА: Недостатньо товару {product?.Name ?? "ID " + item.prodId} на складі!");
+            }
+
+            product.Store -= item.qty;
+
+            db.OrderItems.Add(new OrderItem
+            {
+                ProductId = product.Id,
+                Quantity = item.qty,
+                OrderId = order.Id
+            });
+        }
+
+        await db.SaveChangesAsync();
+        
+        await transaction.CommitAsync();
+        Console.WriteLine("✅ Замовлення успішно створено! Склад оновлено.");
+    }
+    catch (Exception ex)
+    {
+        await transaction.RollbackAsync();
+        Console.WriteLine($"❌ {ex.Message}");
+    }
 }
 
-try
-{
-
-    Console.WriteLine("\nСпроба додати OrderItem з кількістю 9999...");
-    var item = new OrderItem { Quantity = 9999 };
-    context.OrderItems.Add(item);
-    context.SaveChanges();
-}
-catch (Exception ex)
-{
-    Console.WriteLine($"Помилка валідації кількості: {ex.InnerException?.Message ?? ex.Message}");
-}
-
-Console.WriteLine("\nНатисніть будь-яку клавішу...");
-Console.ReadKey();
+var myCart = new List<(int, int)> { (1, 2), (2, 1) };
+await CreateOrder(context, myCart);
