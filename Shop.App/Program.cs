@@ -10,7 +10,7 @@ var configuration = new ConfigurationBuilder()
     .Build();
 var serviceProvider = new ServiceCollection()
     .AddDbContext<ShopDbContext>(options =>
-        options.UseSqlServer(configuration.GetConnectionString("DefaultConnection")))
+    options.UseSqlServer(configuration.GetConnectionString("MSSQLConnection")))
     .BuildServiceProvider();
 
 using (var scope = serviceProvider.CreateScope())
